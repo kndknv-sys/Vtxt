@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>В TXT</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  body { font-family: sans-serif; margin: 16px; background: #fafafa; color: #111; }
+  textarea { width: 100%; height: 45vh; font-family: monospace; font-size: 14px; box-sizing: border-box; }
+  button { width: 100%; padding: 14px; font-size: 18px; margin-top: 10px; background: #2563eb; color: #fff; border: none; border-radius: 8px; }
+  #info { font-size: 14px; color: #555; margin: 8px 0; }
+</style>
+</head>
+<body>
+<div id="info">Выдели код на сайте и нажми «Поделиться» → «В TXT».</div>
+<textarea id="src" placeholder="Или вставь текст сюда"></textarea>
+<button id="save">Сохранить в .txt</button>
+
+<script>
+function extractHtml(text) {
+  const start = text.search(/<html[\s>]/i);
+  const endMatch = text.match(/<\/html\s*>/gi);
+  if (start === -1 || !endMatch) return text;
+  const endIdx = text.toLowerCase().lastIndexOf('</html>');
+  return text.slice(start, endIdx + '</html>'.length);
+}
+
+function saveTxt(text) {
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'code_' + Date.now() + '.txt';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+const src = document.getElementById('src');
+
+async function loadShared() {
+  if (!new URLSearchParams(location.search).has('shared')) return;
+  const cache = await caches.open('share');
+  const res = await cache.match('/last-share');
+  if (!res) return;
+  const { text } = await res.json();
+  const result = extractHtml(text);
+  src.value = result;
+  document.getElementById('info').textContent =
+    result === text ? 'HTML-тегов не найдено, сохраню весь текст.' : 'Оставлен текст от <html> до </html>.';
+  history.replaceState(null, '', './');
+}
+
+document.getElementById('save').onclick = () => {
+  const text = src.value;
+  if (!text.trim()) { alert('Нет текста'); return; }
+  saveTxt(extractHtml(text));
+};
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+loadShared();
+</script>
+</body>
+</html>
